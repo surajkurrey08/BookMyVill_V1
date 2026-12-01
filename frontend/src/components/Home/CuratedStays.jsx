@@ -62,7 +62,7 @@ const StayCard = ({ stay, index, saved, onToggleSave, onMapView }) => {
         <p className="hp-stay-loc"><i className="fa-solid fa-location-dot"></i> {stay.location}</p>
         <div className="hp-stay-actions">
           <button type="button" className="hp-btn-dark" onClick={openDetails}>
-            <i className="fa-regular fa-envelope"></i> Enquire Now
+            <i className="fa-regular fa-calendar-check"></i> Book Now
           </button>
           <button type="button" className="hp-btn-ghost" onClick={() => onMapView(stay.id)}>
             <i className="fa-regular fa-map"></i> Map View

@@ -9,7 +9,7 @@ import { AUTH_EVENT, clearSession, getSessionUser, saveSession } from '../../lib
 const navItems = [
   { label: 'Home', top: true },
   { label: 'Explore Stays', to: '/explore' },
-  { label: 'Packages', to: '/packages' },
+  { label: 'Booking Partners', to: '/booking-partners' },
   { label: 'About Us', to: '/about-us' },
   { label: 'Join Us', to: '/join-us' },
 ];

@@ -127,8 +127,8 @@ const Navbar = () => {
             <Link to="/explore" onClick={() => setIsMobileMenuOpen(false)}>
               Explore Stays
             </Link>
-            <Link to="/packages" onClick={() => setIsMobileMenuOpen(false)}>
-              Packages
+            <Link to="/booking-partners" className={location.pathname === '/booking-partners' ? 'nav-link-active' : ''} aria-current={location.pathname === '/booking-partners' ? 'page' : undefined} onClick={() => setIsMobileMenuOpen(false)}>
+              Booking Partners
             </Link>
             <Link to="/about-us" onClick={() => setIsMobileMenuOpen(false)}>
               About Us

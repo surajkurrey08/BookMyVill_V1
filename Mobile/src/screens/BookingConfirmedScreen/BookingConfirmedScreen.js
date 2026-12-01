@@ -18,10 +18,15 @@ export default function BookingConfirmedScreen({ route, navigation }) {
     guest = {}, 
     bookingId = 'BMV-82451', 
     grandTotal = 68500, 
+    paidAmount,
+    balanceAtVilla = 0,
+    paymentPlan = 'full',
     nights = 4,
     checkIn = 'Tomorrow',
     checkOut = 'In 4 days',
   } = route.params || {};
+  const isPayOnLocation = paymentPlan === 'on_location' || paidAmount === 0;
+  const shownPaid = paidAmount !== undefined ? paidAmount : grandTotal;
 
   const [heroImgError, setHeroImgError] = useState(false);
   const rawHeroPhoto = (villa?.photos && villa.photos[0]) || (villa?.images && villa.images[0]) || villa?.featuredImage;
@@ -108,12 +113,17 @@ export default function BookingConfirmedScreen({ route, navigation }) {
 
             <View style={styles.paymentSummaryRow}>
               <View>
-                <Text style={styles.paidLabel}>TOTAL PAID</Text>
-                <Text style={styles.paidAmount}>₹{grandTotal.toLocaleString()}</Text>
+                <Text style={styles.paidLabel}>{isPayOnLocation ? 'PAY AT VILLA' : 'PAID ONLINE'}</Text>
+                <Text style={styles.paidAmount}>₹{(isPayOnLocation ? grandTotal : shownPaid).toLocaleString()}</Text>
+                {balanceAtVilla > 0 && !isPayOnLocation && (
+                  <Text style={{ fontSize: 11, color: COLORS.textMuted, marginTop: 2 }}>
+                    Balance at villa: ₹{balanceAtVilla.toLocaleString()}
+                  </Text>
+                )}
               </View>
               <View style={styles.statusPill}>
                 <Ionicons name="checkmark-circle" size={14} color={COLORS.statusGreen} />
-                <Text style={styles.statusPillText}>Paid</Text>
+                <Text style={styles.statusPillText}>{isPayOnLocation ? 'Pay on Location' : 'Paid'}</Text>
               </View>
             </View>
           </View>

@@ -10,6 +10,7 @@ import CheckoutScreen from '../screens/CheckoutScreen/CheckoutScreen';
 import GuestDetailsScreen from '../screens/GuestDetailsScreen/GuestDetailsScreen';
 import PaymentScreen from '../screens/PaymentScreen/PaymentScreen';
 import BookingConfirmedScreen from '../screens/BookingConfirmedScreen/BookingConfirmedScreen';
+import BookingPartnersScreen from '../screens/BookingPartnersScreen/BookingPartnersScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -65,6 +66,13 @@ export default function AppNavigator() {
       <Stack.Screen
         name="BookingConfirmed"
         component={BookingConfirmedScreen}
+        options={{ headerShown: false }}
+      />
+
+      {/* 8. Local Branches & Booking Partners Trust Screen */}
+      <Stack.Screen
+        name="BookingPartners"
+        component={BookingPartnersScreen}
         options={{ headerShown: false }}
       />
         

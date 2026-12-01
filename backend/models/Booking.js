@@ -89,7 +89,7 @@ const BookingSchema = new mongoose.Schema({
   },
   paymentStatus: {
     type: String,
-    enum: ['pending', 'paid', 'failed'],
+    enum: ['pending', 'paid', 'pay_at_villa', 'failed'],
     default: 'pending'
   },
   razorpayOrderId: {
@@ -97,9 +97,8 @@ const BookingSchema = new mongoose.Schema({
   },
   razorpayPaymentId: { type: String, unique: true, sparse: true },
   paidAt: { type: Date, default: null },
-  // Website checkout: 'full' pays everything online; 'advance' pays ADVANCE_PERCENT
-  // online and the rest (balanceDue) at the villa on arrival.
-  paymentPlan: { type: String, enum: ['full', 'advance'], default: 'full' },
+  // Website checkout: 'full' (100%), 'half' (50%), 'token' (10%), 'on_location' (0% online, 100% at villa), plus legacy 'advance' (30%).
+  paymentPlan: { type: String, enum: ['full', 'half', 'token', 'on_location', 'advance'], default: 'full' },
   // Result of handling payment.success for this booking (read by payment-service
   // through the internal API): confirmed, or why a captured payment needs review.
   paymentOutcome: {

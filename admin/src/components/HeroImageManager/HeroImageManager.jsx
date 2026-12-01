@@ -6,7 +6,6 @@ import './HeroImageManager.css';
 const pages = [
   { key: 'home', name: 'Home', detail: 'Main landing page' },
   { key: 'explore', name: 'Explore Stays', detail: 'Stay search and listings' },
-  { key: 'packages', name: 'Packages', detail: 'Travel package collection' },
   { key: 'about', name: 'About Us', detail: 'Our story page' },
   { key: 'join', name: 'Join Us', detail: 'Partner registration page' },
 ];

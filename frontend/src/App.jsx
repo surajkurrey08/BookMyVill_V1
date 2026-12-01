@@ -14,12 +14,12 @@ const OwnerSetup = lazy(() => import('./components/OwnerSetup/OwnerSetup'));
 const UserDashboard = lazy(() => import('./components/UserDashboard/UserDashboard'));
 const UserProfile = lazy(() => import('./components/UserProfile/UserProfile'));
 const CaretakerApply = lazy(() => import('./components/Caretaker/CaretakerApply'));
-const Packages = lazy(() => import('./components/Packages/Packages'));
 const JoinUs = lazy(() => import('./components/JoinUs/JoinUs'));
 const AboutUs = lazy(() => import('./components/AboutUs/AboutUs'));
 const CaretakerDashboard = lazy(() => import('./components/Caretaker/CaretakerDashboard'));
 const PartnerContactPage = lazy(() => import('./components/JoinUs/PartnerContactPage'));
 const ExploreStaysPage = lazy(() => import('./components/ExploreStays/ExploreStaysPage'));
+const BookingPartnersPage = lazy(() => import('./components/BookingPartners/BookingPartnersPage'));
 import OmniflowChat from './components/OmniflowChat/OmniflowChat';
 import HomePage from './components/Home/HomePage';
 import LoginRoute from './components/Home/LoginRoute';
@@ -265,15 +265,15 @@ function App() {
           <Route path="/owner-dashboard" element={<OwnerRedirect />} />
           <Route path="/property/:id" element={<Suspense fallback={null}><PropertyPage /></Suspense>} />
           <Route path="/property/:id/rooms" element={<Suspense fallback={null}><LegacyVillaRoute /></Suspense>} />
-          <Route path="/booking/checkout/:holdId" element={<Navigate to="/explore" replace />} />
-          <Route path="/booking/:bookingId/confirmed" element={<Navigate to="/explore" replace />} />
+          <Route path="/booking/checkout/:holdId" element={<Suspense fallback={null}><CheckoutPage /></Suspense>} />
+          <Route path="/booking/:bookingId/confirmed" element={<Suspense fallback={null}><ConfirmedPage /></Suspense>} />
           <Route path="/dashboard" element={<UserDashboard />} />
           <Route path="/profile" element={<UserProfile />} />
           <Route path="/caretaker-apply" element={<CaretakerApply />} />
           <Route path="/caretaker-dashboard" element={<ProtectedCaretakerDashboard />} />
           <Route path="/explore" element={<ExploreStaysPage />} />
           <Route path="/explore-stays" element={<ExploreStaysPage />} />
-          <Route path="/packages" element={<Packages />} />
+          <Route path="/booking-partners" element={<BookingPartnersPage />} />
           <Route path="/join-us" element={<JoinUs />} />
           <Route path="/about-us" element={<AboutUs />} />
           <Route path="/about" element={<AboutUs />} />

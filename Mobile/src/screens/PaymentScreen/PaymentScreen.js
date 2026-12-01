@@ -20,11 +20,14 @@ export default function PaymentScreen({ route, navigation }) {
     grandTotal = 143360, 
     payableNow = 143360, 
     balanceAtVilla = 0,
+    paymentPlan = 'full',
     nights = 3, 
     checkIn = 'Tomorrow',
     checkOut = 'In 3 days',
     guest = {} 
   } = route.params || {};
+
+  const isPayOnLocation = paymentPlan === 'on_location' || payableNow === 0;
 
   // Payment states
   const [selectedMethod, setSelectedMethod] = useState('card'); // 'upi', 'card', 'netbanking', 'wallet', 'paylater'
@@ -40,7 +43,7 @@ export default function PaymentScreen({ route, navigation }) {
   const roomCharges = Math.round(grandTotal / 1.12);
   const taxes = grandTotal - roomCharges;
   const welcomeBenefits = 4000;
-  const finalPayable = Math.max(0, (payableNow || grandTotal) - (promoApplied ? discount : 0));
+  const finalPayable = isPayOnLocation ? 0 : Math.max(0, (payableNow ?? grandTotal) - (promoApplied ? discount : 0));
 
   const [heroImgError, setHeroImgError] = useState(false);
   const rawHeroPhoto = (villa?.photos && villa.photos[0]) || (villa?.images && villa.images[0]) || villa?.featuredImage;
@@ -73,7 +76,9 @@ export default function PaymentScreen({ route, navigation }) {
         guest,
         totalAmount: grandTotal,
         paidAmount: finalPayable,
-        paymentMethod: selectedMethod,
+        balanceAtVilla,
+        paymentPlan,
+        paymentMethod: isPayOnLocation ? 'pay_on_location' : selectedMethod,
         nights,
       };
 
@@ -92,7 +97,10 @@ export default function PaymentScreen({ route, navigation }) {
         villa,
         guest,
         bookingId,
-        grandTotal: finalPayable,
+        grandTotal,
+        paidAmount: finalPayable,
+        balanceAtVilla,
+        paymentPlan,
         nights,
         checkIn,
         checkOut,
@@ -191,9 +199,18 @@ export default function PaymentScreen({ route, navigation }) {
           <View style={styles.divider} />
 
           <View style={styles.totalRow}>
-            <Text style={styles.grandTotalLabel}>Total Payable</Text>
+            <Text style={styles.grandTotalLabel}>
+              {isPayOnLocation ? 'Payable Now (Pay on Location)' : `Payable Now (${paymentPlan === 'half' ? '50%' : paymentPlan === 'token' ? '10%' : '100%'})`}
+            </Text>
             <Text style={styles.grandTotalVal}>₹{finalPayable.toLocaleString()}</Text>
           </View>
+
+          {balanceAtVilla > 0 && (
+            <View style={[styles.breakdownRow, { marginTop: 8 }]}>
+              <Text style={[styles.breakdownLabel, { color: COLORS.goldPrimary, fontWeight: '700' }]}>Balance Due at Villa</Text>
+              <Text style={[styles.breakdownVal, { color: COLORS.goldPrimary, fontWeight: '700' }]}>₹{balanceAtVilla.toLocaleString()}</Text>
+            </View>
+          )}
 
           {/* Promo Code Box */}
           <View style={styles.promoWrap}>
@@ -213,6 +230,15 @@ export default function PaymentScreen({ route, navigation }) {
         </View>
 
         {/* Payment Method Selector */}
+        {isPayOnLocation ? (
+          <View style={[styles.card, { marginTop: 18 }]}>
+            <Text style={styles.cardTitle}>Payment on Location</Text>
+            <Text style={{ color: COLORS.textSecondary, fontSize: 13, lineHeight: 20 }}>
+              No online payment is required right now. Confirm your booking now and pay ₹{grandTotal.toLocaleString()} directly at the villa upon arrival.
+            </Text>
+          </View>
+        ) : (
+        <>
         <Text style={[styles.sectionHeaderLabel, { marginTop: 18 }]}>Select Payment Method</Text>
 
         {/* 1. UPI */}
@@ -370,6 +396,8 @@ export default function PaymentScreen({ route, navigation }) {
             {selectedMethod === 'paylater' && <View style={styles.radioDot} />}
           </View>
         </TouchableOpacity>
+        </>
+        )}
 
         {/* Security badge */}
         <View style={styles.securityFooter}>
@@ -391,8 +419,10 @@ export default function PaymentScreen({ route, navigation }) {
             <ActivityIndicator size="small" color={COLORS.actionText} />
           ) : (
             <>
-              <Ionicons name="lock-closed" size={16} color={COLORS.actionText} style={{ marginRight: 6 }} />
-              <Text style={styles.payBtnText}>Pay ₹{finalPayable.toLocaleString()} →</Text>
+              <Ionicons name={isPayOnLocation ? 'checkmark-circle-outline' : 'lock-closed'} size={16} color={COLORS.actionText} style={{ marginRight: 6 }} />
+              <Text style={styles.payBtnText}>
+                {isPayOnLocation ? 'Confirm Booking (Pay on Location) →' : `Pay ₹${finalPayable.toLocaleString()} →`}
+              </Text>
             </>
           )}
         </TouchableOpacity>

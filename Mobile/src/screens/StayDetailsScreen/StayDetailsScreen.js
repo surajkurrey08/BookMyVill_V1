@@ -68,31 +68,48 @@ export default function StayDetailsScreen({ route, navigation }) {
   const checkIn = useMemo(() => formatStayDate(checkInDate), [checkInDate]);
   const checkOut = useMemo(() => formatStayDate(checkOutDate), [checkOutDate]);
 
-  // Enquiry Modal & Form State
-  const [enquiryModalVisible, setEnquiryModalVisible] = useState(false);
-  const [guestName, setGuestName] = useState(user?.name || '');
-  const [guestPhone, setGuestPhone] = useState(user?.phone || '');
-  const [guestEmail, setGuestEmail] = useState(user?.email || '');
-  const [guestNotes, setGuestNotes] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [enquiryError, setEnquiryError] = useState('');
+  // 4-Option Payment Plan State ('full' | 'half' | 'token' | 'on_location')
+  const [paymentPlan, setPaymentPlan] = useState('full');
 
-  // Auto-fill cached guest details so user doesn't have to retype every time
-  useEffect(() => {
-    AsyncStorage.multiGet([
-      '@bookmyvilla_guest_name',
-      '@bookmyvilla_guest_phone',
-      '@bookmyvilla_guest_email',
-    ]).then((stores) => {
-      const cachedName = stores[0][1];
-      const cachedPhone = stores[1][1];
-      const cachedEmail = stores[2][1];
-      if (cachedName && !guestName) setGuestName(cachedName);
-      if (cachedPhone && !guestPhone) setGuestPhone(cachedPhone);
-      if (cachedEmail && !guestEmail) setGuestEmail(cachedEmail);
-    }).catch(() => {});
-  }, []);
+  const nightlyRate = Number(villa?.pricing?.basePrice || villa?.pricePerNight || villa?.price || 15000);
+  const grandTotal = nightlyRate * nights;
+
+  const paymentOptions = useMemo(() => {
+    const halfNow = Math.round(grandTotal * 0.5);
+    const tokenNow = Math.round(grandTotal * 0.1);
+    return [
+      {
+        key: 'full',
+        title: 'Full Payment (100%)',
+        dueNow: grandTotal,
+        balance: 0,
+        sub: `₹${grandTotal.toLocaleString('en-IN')} now · Nothing at villa`,
+      },
+      {
+        key: 'half',
+        title: '50% Payment',
+        dueNow: halfNow,
+        balance: grandTotal - halfNow,
+        sub: `₹${halfNow.toLocaleString('en-IN')} now · ₹${(grandTotal - halfNow).toLocaleString('en-IN')} at villa`,
+      },
+      {
+        key: 'token',
+        title: '10% Payment',
+        dueNow: tokenNow,
+        balance: grandTotal - tokenNow,
+        sub: `₹${tokenNow.toLocaleString('en-IN')} now · ₹${(grandTotal - tokenNow).toLocaleString('en-IN')} at villa`,
+      },
+      {
+        key: 'on_location',
+        title: 'Payment on Location',
+        dueNow: 0,
+        balance: grandTotal,
+        sub: `₹0 now · ₹${grandTotal.toLocaleString('en-IN')} at villa on arrival`,
+      },
+    ];
+  }, [grandTotal]);
+
+  const activePlan = paymentOptions.find((o) => o.key === paymentPlan) || paymentOptions[0];
 
   // Pre-generate 14 upcoming days for quick & easy date picking
   const upcomingDays = useMemo(() => {
@@ -125,115 +142,19 @@ export default function StayDetailsScreen({ route, navigation }) {
   const bedroomsCount = villa?.bedrooms || 4;
   const maxGuestsCount = villa?.maxGuests || 8;
 
-  // Save enquiry locally so user can track it in My Bookings / Enquiries tab
-  const saveEnquiryLocally = async (villaName, locationName) => {
-    try {
-      const existingRaw = await AsyncStorage.getItem('@bookmyvilla_my_enquiries');
-      const existingList = existingRaw ? JSON.parse(existingRaw) : [];
-      const newEnquiry = {
-        id: 'ENQ-' + Date.now(),
-        villaId: villaId || villa?.name,
-        villaName,
-        city: locationName,
-        photo: rawPhotos[0],
-        checkIn,
-        checkOut,
-        nights,
-        adultsCount,
-        childrenCount,
-        submittedAt: new Date().toISOString(),
-        status: 'Enquiry Received',
-      };
-      const updatedList = [newEnquiry, ...existingList.filter((e) => e.id !== newEnquiry.id)].slice(0, 20);
-      await AsyncStorage.setItem('@bookmyvilla_my_enquiries', JSON.stringify(updatedList));
-      // Remember user details for future enquiries
-      await AsyncStorage.setItem('@bookmyvilla_guest_name', guestName.trim());
-      await AsyncStorage.setItem('@bookmyvilla_guest_phone', guestPhone.replace(/\D/g, ''));
-      if (guestEmail.trim()) await AsyncStorage.setItem('@bookmyvilla_guest_email', guestEmail.trim());
-    } catch (err) {
-      console.log('Error caching inquiry locally:', err);
-    }
-  };
-
-  // Direct Enquiry Submission to Admin Panel
-  const handleSubmitEnquiry = async () => {
-    if (!guestName.trim() || !guestPhone.trim()) {
-      setEnquiryError('Please enter your full name and WhatsApp / mobile number.');
-      return;
-    }
-    const cleanPhone = guestPhone.replace(/\D/g, '');
-    if (cleanPhone.length < 10) {
-      setEnquiryError('Please enter a valid 10-digit mobile number.');
-      return;
-    }
-
-    setSubmitting(true);
-    setEnquiryError('');
-
-    const villaName = villa?.name || 'Villa Stay';
-    const locationName = formatVillaLocation(villa);
-    const summaryMsg = `Customer Enquiry for ${villaName} (${locationName}). Stay: ${nights} night(s) (Check-in: ${checkIn}, Check-out: ${checkOut}) for ${adultsCount} adults, ${childrenCount} children. ${guestNotes ? 'Requirements: ' + guestNotes : ''}`.trim();
-
-    const payload = {
-      fullName: guestName.trim(),
-      phone: cleanPhone,
-      email: guestEmail.trim() || 'guest@bookmyvilla.online',
-      propertyName: villaName,
-      city: locationName,
-      message: summaryMsg
-    };
-
-    try {
-      // 1. Try via standard configured client
-      await apiClient.post('/partner/inquiry', payload);
-      await saveEnquiryLocally(villaName, locationName);
-      setSubmitted(true);
-    } catch (primaryErr) {
-      console.log('Primary enquiry API attempt failed, trying fallback endpoints...', primaryErr?.message);
-      try {
-        // 2. Direct fallback to local backend or production host
-        const fallbackUrls = [
-          'http://10.0.2.2:2001/api/partner/inquiry',
-          'http://localhost:2001/api/partner/inquiry',
-          `${PRODUCTION_API_URL}/partner/inquiry`
-        ];
-        let ok = false;
-        for (const url of fallbackUrls) {
-          try {
-            const resp = await fetch(url, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload)
-            });
-            if (resp.ok) {
-              ok = true;
-              break;
-            }
-          } catch {
-            // try next
-          }
-        }
-        if (ok) {
-          await saveEnquiryLocally(villaName, locationName);
-          setSubmitted(true);
-        } else {
-          throw new Error('Could not submit enquiry. Please check internet connection.');
-        }
-      } catch (err) {
-        setEnquiryError(err.message || 'Something went wrong. Please try again.');
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const openWhatsAppChat = () => {
-    const villaName = villa?.name || 'Luxury Villa';
-    const location = formatVillaLocation(villa);
-    const namePart = guestName.trim() ? `My name is ${guestName.trim()}. ` : '';
-    const text = encodeURIComponent(`Hi BookMyVilla, ${namePart}I would like to enquire and reserve ${villaName} in ${location} for ${nights} nights (${checkIn} to ${checkOut}) for ${adultsCount} adults${childrenCount > 0 ? ` and ${childrenCount} children` : ''}. Please share availability and booking confirmation details.`);
-    Linking.openURL(`https://wa.me/919876543210?text=${text}`).catch(() => {
-      Alert.alert('Contact Concierge', 'Please call or WhatsApp our concierge team at +91 98765 43210');
+  const handleProceedToBook = () => {
+    navigation.navigate('GuestDetails', {
+      villa,
+      room: { name: 'Complete Villa', capacity: maxGuestsCount },
+      grandTotal,
+      payableNow: activePlan.dueNow,
+      balanceAtVilla: activePlan.balance,
+      paymentPlan,
+      nights,
+      checkIn,
+      checkOut,
+      adultsCount,
+      childrenCount,
     });
   };
 
@@ -416,6 +337,54 @@ export default function StayDetailsScreen({ route, navigation }) {
           </View>
         </View>
 
+        {/* 4 Payment Options Section */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Choose Payment Option</Text>
+          <Text style={{ fontSize: 12, color: COLORS.goldPrimary, fontWeight: '700' }}>
+            {nights} {nights === 1 ? 'Night' : 'Nights'} · ₹{grandTotal.toLocaleString('en-IN')}
+          </Text>
+        </View>
+
+        <View style={styles.paymentGrid}>
+          {paymentOptions.map((opt) => {
+            const isSelected = paymentPlan === opt.key;
+            return (
+              <TouchableOpacity
+                key={opt.key}
+                activeOpacity={0.85}
+                onPress={() => setPaymentPlan(opt.key)}
+                style={[styles.paymentOptionCard, isSelected && styles.paymentOptionCardActive]}
+              >
+                <View style={styles.paymentOptionHeader}>
+                  <Text style={[styles.paymentOptionTitle, isSelected && { color: COLORS.goldPrimary }]}>
+                    {opt.title}
+                  </Text>
+                  <View style={[styles.radioCircle, isSelected && styles.radioCircleActive]}>
+                    {isSelected && <Ionicons name="checkmark" size={12} color={COLORS.goldPrimary} />}
+                  </View>
+                </View>
+                <Text style={styles.paymentOptionSub}>{opt.sub}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* Payable Summary Card */}
+        <View style={styles.breakdownCard}>
+          <View style={styles.priceRow}>
+            <Text style={styles.priceItemText}>Payable Now ({activePlan.title})</Text>
+            <Text style={[styles.priceValText, { color: COLORS.goldPrimary }]}>
+              ₹{activePlan.dueNow.toLocaleString('en-IN')}
+            </Text>
+          </View>
+          <View style={[styles.priceRow, styles.totalRow]}>
+            <Text style={styles.totalLabel}>Pay on Arrival at Villa</Text>
+            <Text style={styles.totalVal}>
+              {activePlan.balance > 0 ? `₹${activePlan.balance.toLocaleString('en-IN')}` : 'Nothing due'}
+            </Text>
+          </View>
+        </View>
+
       </ScrollView>
 
       {/* Floating Bottom Action Bar */}
@@ -423,19 +392,19 @@ export default function StayDetailsScreen({ route, navigation }) {
         <TouchableOpacity 
           style={styles.bookBtn} 
           activeOpacity={0.88}
-          onPress={() => {
-            setEnquiryError('');
-            setSubmitted(false);
-            setEnquiryModalVisible(true);
-          }}
+          onPress={handleProceedToBook}
         >
-          <Text style={styles.bookBtnText}>Send Villa Enquiry</Text>
-          <Ionicons name="logo-whatsapp" size={18} color={COLORS.actionText} style={{ marginLeft: 6 }} />
+          <Text style={styles.bookBtnText}>
+            {activePlan.key === 'on_location'
+              ? 'Book Now · Pay on Location'
+              : `Book Now · Pay ₹${activePlan.dueNow.toLocaleString('en-IN')}`}
+          </Text>
+          <Ionicons name="arrow-forward" size={18} color={COLORS.actionText} style={{ marginLeft: 6 }} />
         </TouchableOpacity>
 
         <View style={styles.secureBadge}>
-          <Ionicons name="chatbubble-ellipses-outline" size={12} color={COLORS.textMuted} />
-          <Text style={styles.secureText}>Direct reservations enquiry · No booking fees</Text>
+          <Ionicons name="shield-checkmark-outline" size={12} color={COLORS.textMuted} />
+          <Text style={styles.secureText}>Instant confirmation · Secure checkout</Text>
         </View>
       </View>
 
@@ -557,148 +526,6 @@ export default function StayDetailsScreen({ route, navigation }) {
                 <Text style={styles.confirmModalBtnText}>Confirm Dates & Guests</Text>
               </TouchableOpacity>
             </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
-      {/* DIRECT VILLA ENQUIRY MODAL (POSTS TO ADMIN PANEL) */}
-      <Modal
-        visible={enquiryModalVisible}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setEnquiryModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                {submitted ? 'Enquiry Submitted!' : 'Send Villa Enquiry'}
-              </Text>
-              <TouchableOpacity onPress={() => setEnquiryModalVisible(false)} style={styles.modalCloseBtn}>
-                <Ionicons name="close" size={20} color={COLORS.textPrimary} />
-              </TouchableOpacity>
-            </View>
-
-            {submitted ? (
-              <View style={styles.successBox}>
-                <View style={styles.successIconCircle}>
-                  <Ionicons name="checkmark" size={32} color="#fff" />
-                </View>
-                <Text style={styles.successTitle}>Enquiry Received!</Text>
-                <Text style={styles.successSub}>
-                  Thank you <Text style={{ fontWeight: 'bold' }}>{guestName}</Text>. Your enquiry for <Text style={{ fontWeight: 'bold' }}>{villa.name}</Text> for {nights} nights ({checkIn} to {checkOut}) has been sent directly to the BookMyVilla Admin Panel.
-                </Text>
-                <Text style={[styles.successSub, { marginTop: 6, color: '#166534', fontWeight: '600' }]}>
-                  Our reservations manager will contact you via WhatsApp / Phone shortly with available dates and booking details.
-                </Text>
-
-                <TouchableOpacity style={styles.whatsappActionBtn} onPress={openWhatsAppChat}>
-                  <Ionicons name="logo-whatsapp" size={20} color="#fff" style={{ marginRight: 8 }} />
-                  <Text style={styles.whatsappActionBtnText}>Chat on WhatsApp Now</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity style={styles.doneBtn} onPress={() => setEnquiryModalVisible(false)}>
-                  <Text style={styles.doneBtnText}>Done</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <ScrollView showsVerticalScrollIndicator={false}>
-                {/* Stay Summary Card */}
-                <View style={styles.formSummaryPill}>
-                  <Text style={styles.formSummaryTitle}>{villa.name}</Text>
-                  <Text style={styles.formSummaryDates}>
-                    🗓️ {checkIn} → {checkOut} ({nights} Nights) • 👥 {adultsCount + childrenCount} Guests
-                  </Text>
-                </View>
-
-                {/* Name */}
-                <Text style={styles.formLabel}>Your Name *</Text>
-                <TextInput
-                  style={styles.formInput}
-                  placeholder="e.g. Rahul Sharma"
-                  placeholderTextColor={COLORS.textMuted}
-                  value={guestName}
-                  onChangeText={setGuestName}
-                />
-
-                {/* WhatsApp / Phone */}
-                <Text style={styles.formLabel}>WhatsApp / Mobile Number *</Text>
-                <TextInput
-                  style={styles.formInput}
-                  placeholder="e.g. 9876543210"
-                  placeholderTextColor={COLORS.textMuted}
-                  keyboardType="phone-pad"
-                  maxLength={15}
-                  value={guestPhone}
-                  onChangeText={setGuestPhone}
-                />
-
-                {/* Email */}
-                <Text style={styles.formLabel}>Email Address (Optional)</Text>
-                <TextInput
-                  style={styles.formInput}
-                  placeholder="e.g. rahul@gmail.com"
-                  placeholderTextColor={COLORS.textMuted}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  value={guestEmail}
-                  onChangeText={setGuestEmail}
-                />
-
-                {/* Requirements / Notes */}
-                <Text style={styles.formLabel}>Special Requirements / Notes (Optional)</Text>
-                <TextInput
-                  style={[styles.formInput, { height: 60, textAlignVertical: 'top' }]}
-                  placeholder="Cook needed, private pool party, family gathering..."
-                  placeholderTextColor={COLORS.textMuted}
-                  multiline={true}
-                  numberOfLines={2}
-                  value={guestNotes}
-                  onChangeText={setGuestNotes}
-                />
-
-                {enquiryError ? (
-                  <View style={styles.errorBox}>
-                    <Ionicons name="alert-circle" size={16} color="#dc2626" />
-                    <Text style={styles.errorText}>{enquiryError}</Text>
-                  </View>
-                ) : null}
-
-                <TouchableOpacity
-                  style={[styles.submitEnquiryBtn, submitting && { opacity: 0.7 }]}
-                  onPress={handleSubmitEnquiry}
-                  disabled={submitting}
-                >
-                  {submitting ? (
-                    <ActivityIndicator size="small" color={COLORS.actionText} />
-                  ) : (
-                    <>
-                      <Text style={styles.submitEnquiryBtnText}>Submit Enquiry to Admin</Text>
-                      <Ionicons name="send" size={16} color={COLORS.actionText} style={{ marginLeft: 8 }} />
-                    </>
-                  )}
-                </TouchableOpacity>
-
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 12 }}>
-                  <View style={{ flex: 1, height: 1, backgroundColor: COLORS.borderLight }} />
-                  <Text style={{ marginHorizontal: 10, fontSize: 11, color: COLORS.textMuted, fontWeight: '600' }}>OR CONNECT DIRECTLY</Text>
-                  <View style={{ flex: 1, height: 1, backgroundColor: COLORS.borderLight }} />
-                </View>
-
-                <TouchableOpacity
-                  style={[styles.whatsappActionBtn, { marginTop: 0, backgroundColor: '#25D366' }]}
-                  onPress={openWhatsAppChat}
-                  activeOpacity={0.88}
-                >
-                  <Ionicons name="logo-whatsapp" size={18} color="#fff" style={{ marginRight: 8 }} />
-                  <Text style={styles.whatsappActionBtnText}>Instant Booking Enquiry on WhatsApp</Text>
-                </TouchableOpacity>
-
-                <Text style={styles.formDisclaimer}>
-                  🔒 We respect your privacy. No payment required.
-                </Text>
-              </ScrollView>
-            )}
           </View>
         </View>
       </Modal>
@@ -1075,4 +902,44 @@ const createStyles = (COLORS) => StyleSheet.create({
     alignItems: 'center',
   },
   doneBtnText: { color: COLORS.textPrimary, fontSize: 13, fontWeight: '600' },
+
+  // 4-Option Payment Selector
+  paymentGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    marginHorizontal: 16,
+    gap: 10,
+    marginBottom: 12,
+  },
+  paymentOptionCard: {
+    width: '48%',
+    backgroundColor: COLORS.bgCard,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+    borderRadius: 12,
+    padding: 12,
+  },
+  paymentOptionCardActive: {
+    borderColor: COLORS.goldPrimary,
+    backgroundColor: 'rgba(212, 175, 55, 0.09)',
+  },
+  paymentOptionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  paymentOptionTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 13,
+    fontWeight: '700',
+    flex: 1,
+    marginRight: 4,
+  },
+  paymentOptionSub: {
+    color: COLORS.textMuted,
+    fontSize: 11,
+    lineHeight: 15,
+  },
 });

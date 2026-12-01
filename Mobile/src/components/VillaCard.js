@@ -144,15 +144,18 @@ export default function VillaCard({ villa, onPress }) {
         {/* Divider */}
         <View style={styles.divider} />
 
-        {/* Footer CTA */}
+        {/* Footer Pricing & CTA */}
         <View style={styles.footerRow}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Ionicons name="shield-checkmark" size={14} color={COLORS.goldPrimary} style={{ marginRight: 5 }} />
-            <Text style={styles.verifiedText}>Verified Stay</Text>
+          <View>
+            <Text style={styles.pricePrefix}>ENTIRE VILLA</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+              <Text style={styles.priceAmount}>₹{Number(price).toLocaleString('en-IN')}</Text>
+              <Text style={styles.perNight}> / night</Text>
+            </View>
           </View>
 
           <View style={styles.reservePill}>
-            <Text style={styles.reservePillText}>Enquire Now</Text>
+            <Text style={styles.reservePillText}>Book Now</Text>
             <Ionicons name="arrow-forward" size={12} color={COLORS.actionText} style={{ marginLeft: 4 }} />
           </View>
         </View>

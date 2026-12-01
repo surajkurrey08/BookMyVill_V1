@@ -2,7 +2,7 @@
   "expo": {
     "name": "BookMyVilla",
     "slug": "bookmyvilla-mobile",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -13,12 +13,12 @@
     },
     "ios": {
       "supportsTablet": true,
-      "buildNumber": "2",
+      "buildNumber": "3",
        "bundleIdentifier": "com.bookmyvilla.app"
     },
     "android": {
       "package": "com.bookmyvilla.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "permissions": [
         "INTERNET"
       ],

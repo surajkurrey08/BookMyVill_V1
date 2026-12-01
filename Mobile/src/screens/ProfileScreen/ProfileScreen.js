@@ -612,6 +612,21 @@ export default function ProfileScreen({ navigation }) {
             <TouchableOpacity 
               style={styles.menuItem} 
               activeOpacity={0.8}
+              onPress={() => navigation.navigate('BookingPartners')}
+            >
+              <View style={styles.menuIconWrap}>
+                <Ionicons name="shield-checkmark-outline" size={20} color={COLORS.goldPrimary} />
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={styles.menuTitle}>Local Branches &amp; Booking Partners</Text>
+                <Text style={styles.menuSub}>Lonavala, Mahabaleshwar &amp; 12 Pune areas</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
+            </TouchableOpacity>
+
+            <TouchableOpacity 
+              style={styles.menuItem} 
+              activeOpacity={0.8}
               onPress={() => Alert.alert('Private Concierge', 'Call 24/7 VIP Concierge at +91 800-BOOK-MY-VILLA or email vip@bookmyvilla.online')}
             >
               <View style={styles.menuIconWrap}>

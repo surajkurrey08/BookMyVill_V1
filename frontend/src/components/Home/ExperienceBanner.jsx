@@ -12,7 +12,7 @@ const ExperienceBanner = () => (
       <p>
         From breathtaking viewpoints to serene valleys, Mahabaleshwar offers an experience that stays with you forever.
       </p>
-      <Link to="/packages" className="hp-btn-gold">Explore Experiences</Link>
+      <Link to="/explore" className="hp-btn-gold">Explore Stays</Link>
     </div>
   </div>
 );

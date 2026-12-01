@@ -12,6 +12,10 @@ export const seoPages = {
     description: 'Compare villas, resorts and holiday homes in Mahabaleshwar. Explore stays and find the right place for your next hill-station getaway.',
     canonical: '/explore'
   },
+  '/booking-partners': {
+    title: 'Booking Partners & Branches | BookMyVilla',
+    description: 'Find BookMyVilla branches in Lonavala and Mahabaleshwar, authorized booking areas in Pune, and contact details for booking support.'
+  },
   '/about-us': {
     title: 'About BookMyVilla | Mahabaleshwar Stays & Experiences',
     description: 'Get to know BookMyVilla, your travel partner for finding memorable villa stays and experiences in Mahabaleshwar.'
@@ -24,12 +28,7 @@ export const seoPages = {
   '/join-us': {
     title: 'List Your Villa in Mahabaleshwar | Partner with BookMyVilla',
     description: 'List your villa, resort or boutique stay in Mahabaleshwar with BookMyVilla and connect with travelers looking for a hill-station getaway.'
-  },
-  '/packages': {
-    title: 'Mahabaleshwar Travel Packages | BookMyVilla',
-    description: 'Curated travel packages and experiences in Mahabaleshwar from BookMyVilla.',
-    noindex: true
   }
 };
 
-export const prerenderedSeoPaths = ['/', '/explore', '/about-us', '/join-us', '/packages'];
+export const prerenderedSeoPaths = ['/', '/explore', '/about-us', '/join-us', '/booking-partners'];

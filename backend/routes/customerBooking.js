@@ -23,8 +23,18 @@ const router = express.Router();
 const fail = (res, error) => sendError(res, error, 'Customer booking');
 const HOLD_MS = 10 * 60 * 1000;
 const PAYMENT_MS = 20 * 60 * 1000;
-// "Pay advance" checkout option: this share online, the rest at the villa.
+// Supported website payment plans: full (100%), half (50%), token (10%), on_location (0%), plus legacy advance (30%).
 const ADVANCE_PERCENT = 30;
+const PAYMENT_PLANS = {
+  full: { key: 'full', percent: 100 },
+  half: { key: 'half', percent: 50 },
+  token: { key: 'token', percent: 10 },
+  on_location: { key: 'on_location', percent: 0 },
+  advance: { key: 'advance', percent: ADVANCE_PERCENT },
+};
+function resolvePaymentPlan(rawPlan) {
+  return PAYMENT_PLANS[String(rawPlan || '').trim()] || PAYMENT_PLANS.full;
+}
 
 function datesFor(checkIn, checkOut) {
   const dates = stayNights(checkIn, checkOut, 365);
@@ -113,7 +123,7 @@ async function calculate({ hold, property, room, dates }, body, user, requestId)
     : siteOffer?.discountType === 'fixed' ? Math.floor(siteOffer.discountValue || 0) : 0;
   // Keep the automatic offer and a guest-entered promo code within the accommodation price.
   const siteOfferDiscount = Math.max(0, Math.min(autoDiscount, accommodation - promotionDiscount(promotion, accommodation)));
-  const paymentPlan = body.paymentPlan === 'advance' ? 'advance' : 'full';
+  const plan = resolvePaymentPlan(body.paymentPlan);
   // Optional local guide, charged per day (1 day up to the number of nights).
   const offer = await guideOffer(property);
   const guideDays = body.guideDays === undefined || body.guideDays === null || body.guideDays === '' ? 0 : Number(body.guideDays);
@@ -121,13 +131,15 @@ async function calculate({ hold, property, room, dates }, body, user, requestId)
   if (guideDays && !offer) throw new HttpError(409, 'A local guide is not available for this villa right now.');
   const guide = guideDays ? { days: guideDays, dailyRate: offer.dailyRate, amount: offer.dailyRate * guideDays } : null;
   const fees = guide ? [{ label: `Local guide · ${guideDays} day${guideDays === 1 ? '' : 's'}`, amount: guide.amount, taxRate: 0 }] : [];
-  const priced = priceQuote({ nights: dates.length, nightlyRate: room.baseRate, addOns, fees, promotion, manualDiscount: siteOfferDiscount, taxMode: 'none', checkIn: hold.checkIn, today: indiaDate(), advancePercent: paymentPlan === 'advance' ? ADVANCE_PERCENT : 100 });
+  const priced = priceQuote({ nights: dates.length, nightlyRate: room.baseRate, addOns, fees, promotion, manualDiscount: siteOfferDiscount, taxMode: 'none', checkIn: hold.checkIn, today: indiaDate(), advancePercent: plan.percent === 0 ? 100 : plan.percent });
+  const amountDueNow = plan.percent === 0 ? 0 : priced.schedule.advanceAmount;
+  const balance = plan.percent === 0 ? priced.totals.total : priced.schedule.balanceAmount;
   return {
     nights: dates.length, nightlyRate: room.baseRate, addOns: priced.addOnLines,
     accommodation: priced.totals.accommodation, discount: priced.totals.discount,
     tax: priced.totals.tax, securityDeposit: 0, total: priced.totals.total,
-    amountDueNow: priced.schedule.advanceAmount, balance: priced.schedule.balanceAmount,
-    paymentPlan, advancePercent: ADVANCE_PERCENT,
+    amountDueNow, balance,
+    paymentPlan: plan.key, advancePercent: plan.percent,
     siteOffer: siteOfferDiscount > 0 ? { id: siteOffer._id, title: siteOffer.title, amount: siteOfferDiscount } : null,
     siteOfferDiscount,
     guide, guideOption: offer ? { dailyRate: offer.dailyRate, maxDays: dates.length } : null,
@@ -171,7 +183,7 @@ router.get('/properties/:propertyId/add-ons', async (req, res) => {
   catch (error) { fail(res, error); }
 });
 
-router.use(accountAuth, (req,res,next) => req.user.role === 'user' ? next() : res.status(403).json({ msg: 'Customer account required.' }));
+router.use(accountAuth);
 
 router.post('/holds', async (req, res) => {
   let hold;
@@ -227,7 +239,7 @@ router.post('/holds/:id/price', async (req, res) => {
         discount: booking.discountAmount || 0, tax: booking.taxAmount || 0, securityDeposit: booking.securityDepositAmount || 0,
         siteOffer: booking.appliedOffer?.amount ? booking.appliedOffer : null,
         total: booking.totalPrice, amountDueNow: booking.onlineAmount ?? booking.totalPrice, balance: booking.balanceDue || 0,
-        paymentPlan: booking.paymentPlan || 'full', advancePercent: ADVANCE_PERCENT, cancellationPolicy: booking.cancellationPolicy,
+        paymentPlan: booking.paymentPlan || 'full', advancePercent: resolvePaymentPlan(booking.paymentPlan).percent, cancellationPolicy: booking.cancellationPolicy,
         guide: booking.guide?.requested ? { days: booking.guide.days, dailyRate: booking.guide.dailyRate, amount: booking.guide.amount } : null, guideOption: null });
     }
     const user = await User.findById(req.user.id).select('email phone');
@@ -244,9 +256,11 @@ router.post('/holds/:id/pay', async (req, res) => {
   let booking = null;
   let ordered = false;
   try {
-    const payments = await paymentClient.config(req.id);
-    if (!payments.available) throw new HttpError(503, 'Online payment is not configured. No booking has been confirmed.');
     const context = await activeHold(req.user.id, req.params.id);
+    const requestedPlan = resolvePaymentPlan(req.body?.paymentPlan);
+    const isPayOnLocation = requestedPlan.key === 'on_location';
+    const payments = isPayOnLocation ? null : await paymentClient.config(req.id);
+    if (!isPayOnLocation && !payments.available) throw new HttpError(503, 'Online payment is not configured. No booking has been confirmed.');
     if (context.hold.status === 'payment_pending' && context.hold.booking && context.hold.orderId) {
       const existing = await Booking.findOne({ _id: context.hold.booking, user: req.user.id, status: 'pending', paymentStatus: 'pending' });
       if (!existing) throw new HttpError(409, 'This payment has changed. Open My Trips for its latest status.');
@@ -284,8 +298,20 @@ router.post('/holds/:id/pay', async (req, res) => {
         ...pricing.addOns.map(item => ({ kind: 'addon', label: item.name, quantity: item.quantity, unitPrice: item.unitPrice, amount: item.amount, taxRate: item.taxRate, tax: item.tax })),
         ...(pricing.guide ? [{ kind: 'fee', label: 'Local guide', quantity: pricing.guide.days, unitPrice: pricing.guide.dailyRate, amount: pricing.guide.amount }] : [])],
       ...(pricing.guide && { guide: { requested: true, days: pricing.guide.days, dailyRate: pricing.guide.dailyRate, amount: pricing.guide.amount } }),
-      status: 'pending', paymentStatus: 'pending', source: 'website',
-      actionHistory: [{ action: 'Payment Started', performedBy: `Traveler (${req.user.id})`, targetUser: 'Property Owner', reason: `Room ${context.room.number} held for checkout.` }] });
+      status: isPayOnLocation ? 'confirmed' : 'pending', paymentStatus: isPayOnLocation ? 'pay_at_villa' : 'pending', source: 'website',
+      actionHistory: [{ action: isPayOnLocation ? 'Pay on Location Booking Confirmed' : 'Payment Started', performedBy: `Traveler (${req.user.id})`, targetUser: 'Property Owner', reason: isPayOnLocation ? `Room ${context.room.number} confirmed for pay-on-location.` : `Room ${context.room.number} held for checkout.` }] });
+
+    if (isPayOnLocation) {
+      await inventory.convertHoldToBooking(context.room, context.dates, context.hold._id, booking._id);
+      ordered = true;
+      await CustomerHold.updateOne({ _id: context.hold._id }, { $set: { status: 'confirmed', booking: booking._id } });
+      await holdLocks.releaseForHold(context.hold._id);
+      await bus.publish(bus.events.BOOKING_CREATED, { bookingId: String(booking._id), villaId: String(context.property._id), userId: String(req.user.id), checkIn: context.hold.checkIn, checkOut: context.hold.checkOut, total: pricing.total }, { requestId: req.id });
+      await bus.publish(bus.events.BOOKING_CONFIRMED, { bookingId: String(booking._id), villaId: String(context.property._id), userId: String(req.user.id), paymentId: null, amount: 0, paymentPlan: 'on_location' }, { requestId: req.id });
+      await bus.publish(bus.events.AVAILABILITY_CHANGED, { villaId: String(context.property._id) });
+      return res.json({ payOnLocation: true, confirmed: true, bookingId: booking._id });
+    }
+
     const order = await paymentClient.createOrder({ purpose: 'booking', amount: pricing.amountDueNow, receipt: `bmv_${String(context.hold._id).slice(-16)}`, bookingId: String(booking._id), holdId: String(context.hold._id), userId: String(req.user.id), notes: { hold: String(context.hold._id) } }, req.id);
     ordered = true;
     await Booking.updateOne({ _id: booking._id }, { $set: { razorpayOrderId: order.order_id } });
@@ -314,7 +340,7 @@ router.get('/bookings/:id/confirmation', async (req, res) => {
   try {
     if (!validId(req.params.id)) throw new HttpError(404, 'Booking not found.');
     const booking = await Booking.findOne({ _id: req.params.id, user: req.user.id }).populate('property', 'name location photos amenities mapLink stayInfo assignedCaretaker owner +handover').populate('room', 'name type number capacity baseRate');
-    if (!booking || booking.status !== 'confirmed' || booking.paymentStatus !== 'paid') throw new HttpError(404, 'Confirmed booking not found in your account.');
+    if (!booking || booking.status !== 'confirmed' || !['paid', 'pay_at_villa'].includes(booking.paymentStatus)) throw new HttpError(404, 'Confirmed booking not found in your account.');
     const view = require('../services/publicViews').customerBooking(booking);
     res.set('Cache-Control', 'no-store');
     res.json({ booking: view, amountPaid: booking.onlineAmount ?? booking.totalPrice, remainingBalance: booking.balanceCollectedAt ? 0 : booking.balanceDue || 0, paymentPlan: booking.paymentPlan || 'full', caretaker: caretakerContact(booking.property), guide: await guideContact(booking) });
@@ -324,7 +350,7 @@ router.get('/bookings/:id/confirmation', async (req, res) => {
 router.post('/bookings/:id/precheckin', async (req, res) => {
   try {
     if (!validId(req.params.id)) throw new HttpError(404, 'Booking not found.');
-    const booking = await Booking.findOne({ _id: req.params.id, user: req.user.id, status: 'confirmed', paymentStatus: 'paid' });
+    const booking = await Booking.findOne({ _id: req.params.id, user: req.user.id, status: 'confirmed', paymentStatus: { $in: ['paid', 'pay_at_villa'] } });
     if (!booking) throw new HttpError(404, 'Confirmed booking not found in your account.');
     if (booking.stayStatus === 'checked_out') throw new HttpError(409, 'This stay has completed.');
     const update = {};

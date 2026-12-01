@@ -1,5 +1,5 @@
 import { useAppTheme } from '../../context/ThemeContext';
-import  { useState, useContext, useMemo } from 'react';
+import React, { useState, useContext, useMemo } from 'react';
 import { 
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Image, Alert 
 } from 'react-native';
@@ -34,7 +34,8 @@ export default function GuestDetailsScreen({ route, navigation }) {
     grandTotal = 143360, 
     nights = 4, 
     checkIn = getFutureDateStr(1), 
-    checkOut = getFutureDateStr(5) 
+    checkOut = getFutureDateStr(5),
+    paymentPlan: initialPaymentPlan = 'full',
   } = route.params || {};
 
   // Form states (pre-populated if logged in)
@@ -45,16 +46,24 @@ export default function GuestDetailsScreen({ route, navigation }) {
   const [idNumber, setIdNumber] = useState('');
   const [arrivalTime, setArrivalTime] = useState('2:00 PM');
   const [specialRequests, setSpecialRequests] = useState('');
-  const [paymentPlan, setPlan] = useState('full'); // 'full' or 'advance' (30%)
+  const [paymentPlan, setPlan] = useState(
+    ['full', 'half', 'token', 'on_location'].includes(initialPaymentPlan) ? initialPaymentPlan : 'full'
+  );
 
   // User-friendly feedback states
   const [errors, setErrors] = useState({});
 
   const currentIdConfig = ID_TYPES.find((t) => t.label === idType) || ID_TYPES[0];
 
-  // Advance amount calculation (30% like website)
-  const advanceAmount = Math.round(grandTotal * 0.3);
-  const balanceAtVilla = grandTotal - advanceAmount;
+  const halfNow = Math.round(grandTotal * 0.5);
+  const tokenNow = Math.round(grandTotal * 0.1);
+  const paymentOptions = [
+    { key: 'full', title: 'Full Payment (100%)', dueNow: grandTotal, balance: 0, sub: `₹${grandTotal.toLocaleString()} now · nothing at the villa` },
+    { key: 'half', title: '50% Payment', dueNow: halfNow, balance: grandTotal - halfNow, sub: `₹${halfNow.toLocaleString()} now · ₹${(grandTotal - halfNow).toLocaleString()} at the villa` },
+    { key: 'token', title: '10% Payment', dueNow: tokenNow, balance: grandTotal - tokenNow, sub: `₹${tokenNow.toLocaleString()} now · ₹${(grandTotal - tokenNow).toLocaleString()} at the villa` },
+    { key: 'on_location', title: 'Payment on Location', dueNow: 0, balance: grandTotal, sub: `₹0 now · ₹${grandTotal.toLocaleString()} at the villa on arrival` },
+  ];
+  const activePaymentOption = paymentOptions.find((o) => o.key === paymentPlan) || paymentOptions[0];
 
   const [heroImgError, setHeroImgError] = useState(false);
   const rawHeroPhoto = (villa?.photos && villa.photos[0]) || (villa?.images && villa.images[0]) || villa?.featuredImage;
@@ -222,8 +231,9 @@ export default function GuestDetailsScreen({ route, navigation }) {
       villa,
       room,
       grandTotal,
-      payableNow: paymentPlan === 'advance' ? advanceAmount : grandTotal,
-      balanceAtVilla: paymentPlan === 'advance' ? balanceAtVilla : 0,
+      payableNow: activePaymentOption.dueNow,
+      balanceAtVilla: activePaymentOption.balance,
+      paymentPlan,
       nights,
       checkIn,
       checkOut,
@@ -505,38 +515,30 @@ export default function GuestDetailsScreen({ route, navigation }) {
           </View>
         </View>
 
-        {/* Payment Plan Choice */}
+        {/* 4 Payment Options Choice */}
         <Text style={[styles.sectionHeaderLabel, { marginTop: 18 }]}>PAYMENT OPTION</Text>
         <View style={styles.planCard}>
-          <TouchableOpacity 
-            style={[styles.planOption, paymentPlan === 'full' && styles.planOptionActive]} 
-            onPress={() => setPlan('full')}
-            activeOpacity={0.85}
-          >
-            <View style={[styles.radio, paymentPlan === 'full' && styles.radioActive]}>
-              {paymentPlan === 'full' && <View style={styles.radioDot} />}
-            </View>
-            <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={styles.planTitle}>Pay Full Amount</Text>
-              <Text style={styles.planSub}>₹{grandTotal.toLocaleString()} now · nothing at the villa</Text>
-            </View>
-          </TouchableOpacity>
-
-          <View style={styles.planDivider} />
-
-          <TouchableOpacity 
-            style={[styles.planOption, paymentPlan === 'advance' && styles.planOptionActive]} 
-            onPress={() => setPlan('advance')}
-            activeOpacity={0.85}
-          >
-            <View style={[styles.radio, paymentPlan === 'advance' && styles.radioActive]}>
-              {paymentPlan === 'advance' && <View style={styles.radioDot} />}
-            </View>
-            <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={styles.planTitle}>Pay 30% Advance</Text>
-              <Text style={styles.planSub}>₹{advanceAmount.toLocaleString()} now · ₹{balanceAtVilla.toLocaleString()} at the villa</Text>
-            </View>
-          </TouchableOpacity>
+          {paymentOptions.map((opt, idx) => {
+            const isSelected = paymentPlan === opt.key;
+            return (
+              <React.Fragment key={opt.key}>
+                {idx > 0 && <View style={styles.planDivider} />}
+                <TouchableOpacity 
+                  style={[styles.planOption, isSelected && styles.planOptionActive]} 
+                  onPress={() => setPlan(opt.key)}
+                  activeOpacity={0.85}
+                >
+                  <View style={[styles.radio, isSelected && styles.radioActive]}>
+                    {isSelected && <View style={styles.radioDot} />}
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 10 }}>
+                    <Text style={styles.planTitle}>{opt.title}</Text>
+                    <Text style={styles.planSub}>{opt.sub}</Text>
+                  </View>
+                </TouchableOpacity>
+              </React.Fragment>
+            );
+          })}
         </View>
 
       </ScrollView>
@@ -544,9 +546,11 @@ export default function GuestDetailsScreen({ route, navigation }) {
       {/* Floating Bottom Bar */}
       <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 14) }]}>
         <View>
-          <Text style={styles.bottomPriceLabel}>Payable Now</Text>
+          <Text style={styles.bottomPriceLabel}>
+            {paymentPlan === 'on_location' ? 'Pay on Location' : 'Payable Now'}
+          </Text>
           <Text style={styles.bottomAmountText}>
-            ₹{(paymentPlan === 'advance' ? advanceAmount : grandTotal).toLocaleString()}
+            ₹{activePaymentOption.dueNow.toLocaleString()}
           </Text>
         </View>
 
@@ -555,7 +559,9 @@ export default function GuestDetailsScreen({ route, navigation }) {
           activeOpacity={0.88}
           onPress={handleContinue}
         >
-          <Text style={styles.continueBtnText}>Continue to Payment</Text>
+          <Text style={styles.continueBtnText}>
+            {paymentPlan === 'on_location' ? 'Confirm Booking' : 'Continue to Payment'}
+          </Text>
           <Ionicons name="arrow-forward" size={16} color={COLORS.actionText} style={{ marginLeft: 6 }} />
         </TouchableOpacity>
       </View>

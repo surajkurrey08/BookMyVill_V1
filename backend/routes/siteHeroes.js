@@ -8,10 +8,10 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 
 const router = express.Router();
-const heroKeys = ['home', 'explore', 'packages', 'about', 'join'];
+const heroKeys = ['home', 'explore', 'about', 'join'];
 const maxImageBytes = 8 * 1024 * 1024;
 const uploadDirectory = path.resolve(process.env.HERO_UPLOAD_DIR || path.join(__dirname, '..', 'uploads', 'site-heroes'));
-const filePattern = /^(home|explore|packages|about|join)-[0-9a-f-]+\.(jpg|png|webp)$/;
+const filePattern = /^(home|explore|about|join)-[0-9a-f-]+\.(jpg|png|webp)$/;
 
 const imageType = (bytes) => {
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return { mime: 'image/jpeg', extension: 'jpg' };

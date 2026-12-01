@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { setStructuredData, updateSeoMetadata } from '../../utils/seoMetadata';
 import Gallery from './Gallery';
 import PropertyMap from './PropertyMap';
-import { Amenity, Breadcrumb, DateGuestFields, FlowShell, Notice, addDays, bookingApi, fallbackPhotos, icon, propertyPhotos, queryFor, today, useProperty } from './shared';
-import { API_BASE_URL } from '../../config';
+import { Amenity, Breadcrumb, DateGuestFields, FlowShell, Notice, addDays, bookingApi, fallbackPhotos, icon, propertyPhotos, queryFor, rupees, today, token, useProperty } from './shared';
 
 // Blue tick: verified by BookMyVilla (managed villas, or owners Admin has verified).
 export function VerifiedTick() {
@@ -13,6 +12,7 @@ export function VerifiedTick() {
 
 export default function PropertyPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const { property, loading, error, bookable } = useProperty(id);
   const [search, setSearch] = useState(() => ({
@@ -34,14 +34,10 @@ export default function PropertyPage() {
   const photos = propertyPhotos(property);
   const amenities = Array.isArray(property?.amenities) ? property.amenities : [];
 
-  // Enquiry form state
-  const [enquiryName, setEnquiryName] = useState('');
-  const [enquiryPhone, setEnquiryPhone] = useState('');
-  const [enquiryEmail, setEnquiryEmail] = useState('');
-  const [enquiryMessage, setEnquiryMessage] = useState('');
-  const [enquirySending, setEnquirySending] = useState(false);
-  const [enquirySuccess, setEnquirySuccess] = useState(false);
-  const [enquiryError, setEnquiryError] = useState('');
+  // Booking & 4-option payment plan state
+  const [paymentPlan, setPaymentPlan] = useState('full'); // 'full' | 'half' | 'token' | 'on_location'
+  const [bookingBusy, setBookingBusy] = useState(false);
+  const [bookingError, setBookingError] = useState('');
 
   const nights = Math.max(1, Math.round((new Date(`${search.checkOut}T12:00:00`) - new Date(`${search.checkIn}T12:00:00`)) / 86400000) || 1);
 
@@ -50,7 +46,7 @@ export default function PropertyPage() {
 
     const location = property.location || 'Maharashtra';
     const propertyName = property.name || 'Villa';
-    const description = `Explore ${propertyName} in ${location}. View amenities, guest details and submit an enquiry with BookMyVilla.`;
+    const description = `Book ${propertyName} in ${location}. Choose full, 50%, 10% token, or pay on location with BookMyVilla.`;
 
     updateSeoMetadata({
       title: `${propertyName} in ${location} | BookMyVilla`,
@@ -107,56 +103,83 @@ export default function PropertyPage() {
     return () => controller.abort();
   }, [id, bookable, search]);
 
-  const handleSendEnquiry = async (e) => {
-    e?.preventDefault();
-    if (!enquiryName.trim() || !enquiryPhone.trim()) {
-      setEnquiryError('Please enter your Name and WhatsApp/Phone number.');
-      return;
-    }
-    const cleanPhone = enquiryPhone.replace(/\D/g, '');
-    if (cleanPhone.length < 10) {
-      setEnquiryError('Please enter a valid 10-digit mobile / WhatsApp number.');
-      return;
-    }
+  const nightlyRate = Number(unit?.baseRate || property?.price || 15000);
+  const totalAmount = nightlyRate * nights;
 
-    setEnquirySending(true);
-    setEnquiryError('');
+  const paymentOptions = [
+    {
+      key: 'full',
+      title: 'Full Payment (100%)',
+      badge: 'Instant Confirm',
+      dueNow: totalAmount,
+      balance: 0,
+      sub: `${rupees(totalAmount)} now · Nothing at villa`
+    },
+    {
+      key: 'half',
+      title: '50% Payment',
+      badge: 'Popular',
+      dueNow: Math.round(totalAmount * 0.5),
+      balance: totalAmount - Math.round(totalAmount * 0.5),
+      sub: `${rupees(Math.round(totalAmount * 0.5))} now · ${rupees(totalAmount - Math.round(totalAmount * 0.5))} at villa`
+    },
+    {
+      key: 'token',
+      title: '10% Payment',
+      badge: 'Low Token',
+      dueNow: Math.round(totalAmount * 0.1),
+      balance: totalAmount - Math.round(totalAmount * 0.1),
+      sub: `${rupees(Math.round(totalAmount * 0.1))} now · ${rupees(totalAmount - Math.round(totalAmount * 0.1))} at villa`
+    },
+    {
+      key: 'on_location',
+      title: 'Payment on Location',
+      badge: 'Pay at Villa',
+      dueNow: 0,
+      balance: totalAmount,
+      sub: `₹0 now · ${rupees(totalAmount)} at villa on arrival`
+    }
+  ];
+
+  const activePlan = paymentOptions.find(opt => opt.key === paymentPlan) || paymentOptions[0];
+
+  const handleBookNow = async () => {
+    if (bookingBusy) return;
+    if (!token()) {
+      navigate('/signin', { state: { from: `/property/${id}?${queryFor(search)}` } });
+      return;
+    }
+    if (!unit?._id || !/^[a-f0-9]{24}$/i.test(String(property?._id || id))) {
+      setBookingError('Online booking is available only for verified live villas.');
+      return;
+    }
+    setBookingBusy(true);
+    setBookingError('');
     try {
-      const summaryMsg = `Customer Enquiry for ${property?.name || 'Villa'} (${property?.location || 'Maharashtra'}). Stay: ${nights} night(s) (Check-in: ${search.checkIn}, Check-out: ${search.checkOut}) for ${search.guests} guest(s). ${enquiryMessage ? 'Requirements: ' + enquiryMessage : ''}`.trim();
-
-      const targetUrl = API_BASE_URL ? `${API_BASE_URL}/api/partner/inquiry` : '/api/partner/inquiry';
-      const res = await fetch(targetUrl, {
+      const hold = await bookingApi('/holds', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fullName: enquiryName.trim(),
-          phone: cleanPhone,
-          email: enquiryEmail.trim() || 'guest@bookmyvilla.online',
-          propertyName: property?.name || 'Villa Stay',
-          city: property?.location || 'Maharashtra',
-          message: summaryMsg
-        })
+        auth: true,
+        body: {
+          propertyId: property._id || id,
+          roomId: unit._id,
+          checkIn: search.checkIn,
+          checkOut: search.checkOut,
+          guests: search.guests
+        }
       });
-
-      const contentType = res.headers.get('content-type') || '';
-      let data = {};
-      if (contentType.includes('application/json')) {
-        data = await res.json().catch(() => ({}));
-      } else {
-        const text = await res.text().catch(() => '');
-        throw new Error(text && !text.startsWith('<') ? text : 'Could not reach backend server. Please verify backend is running on port 2001.');
-      }
-
-      if (!res.ok) throw new Error(data.msg || 'Could not submit enquiry.');
-      setEnquirySuccess(true);
+      navigate(`/booking/checkout/${hold.holdId}?plan=${encodeURIComponent(paymentPlan)}`);
     } catch (err) {
-      setEnquiryError(err.message || 'Could not send enquiry right now. Please try again.');
+      if (err.status === 401) {
+        navigate('/signin', { state: { from: `/property/${id}?${queryFor(search)}` } });
+      } else {
+        setBookingError(err.message || 'Could not start booking for these dates. Please try again.');
+      }
     } finally {
-      setEnquirySending(false);
+      setBookingBusy(false);
     }
   };
 
-  const scrollToEnquiry = () => {
+  const scrollToBooking = () => {
     document.querySelector('.bf-property-booking')?.scrollIntoView({ behavior: 'smooth' });
   };
 
@@ -257,94 +280,92 @@ export default function PropertyPage() {
                 </span>
               </div>
 
+              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', margin: '8px 0 10px', padding: '8px 10px', background: '#f5f8f6', borderRadius: '8px', border: '1px solid #e1ebe6' }}>
+                <div>
+                  <strong style={{ fontSize: '1.35rem', color: '#0e2922' }}>{rupees(nightlyRate)}</strong>
+                  <span style={{ fontSize: '0.78rem', color: '#526071' }}> / night</span>
+                </div>
+                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0e2922' }}>
+                  {nights} night{nights === 1 ? '' : 's'} · {rupees(totalAmount)} total
+                </span>
+              </div>
+
               <DateGuestFields {...search} onChange={setSearch} compact={true} />
 
-              {enquirySuccess ? (
-                <div style={{ background: '#ecfdf5', border: '1px solid #10b981', borderRadius: '10px', padding: '1rem', marginTop: '0.65rem', color: '#065f46' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.4rem' }}>
-                    <span style={{ fontSize: '1.2rem' }}>✓</span>
-                    <strong style={{ fontSize: '1rem' }}>Enquiry Received!</strong>
-                  </div>
-                  <p style={{ margin: 0, fontSize: '0.84rem', lineHeight: '1.4', color: '#047857' }}>
-                    Thank you <strong>{enquiryName}</strong>. Our villa reservations team will contact you via WhatsApp / Phone shortly with dates availability and customized package tariffs.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => { setEnquirySuccess(false); setEnquiryMessage(''); }}
-                    style={{ marginTop: '0.65rem', background: '#059669', color: '#fff', border: 'none', padding: '0.4rem 0.75rem', borderRadius: '6px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600 }}
-                  >
-                    Send Another Request
-                  </button>
+              {/* 4 Payment Options Selector */}
+              <div className="bf-payment-options-box" style={{ marginTop: '10px' }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#17252b', marginBottom: '6px' }}>
+                  Choose Payment Option
                 </div>
-              ) : (
-                <form onSubmit={handleSendEnquiry} style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.55rem' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.45rem' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                      <label style={{ fontSize: '0.74rem', fontWeight: 600, color: '#374151' }}>Your Name *</label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. Rahul Sharma"
-                        value={enquiryName}
-                        onChange={e => setEnquiryName(e.target.value)}
-                        style={{ padding: '0.45rem 0.65rem', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '0.85rem' }}
-                      />
-                    </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px' }}>
+                  {paymentOptions.map(opt => {
+                    const isSelected = paymentPlan === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => setPaymentPlan(opt.key)}
+                        style={{
+                          textAlign: 'left',
+                          padding: '8px 10px',
+                          borderRadius: '9px',
+                          border: isSelected ? '1.5px solid #0e2922' : '1px solid #d5ded9',
+                          background: isSelected ? '#eef6f2' : '#ffffff',
+                          cursor: 'pointer',
+                          transition: 'all 0.15s ease'
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
+                          <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#0e2922' }}>{opt.title}</span>
+                          {isSelected && <i className="fa-solid fa-circle-check" style={{ color: '#0e2922', fontSize: '0.78rem' }} />}
+                        </div>
+                        <div style={{ fontSize: '0.67rem', color: '#4f5d56', marginTop: '3px', lineHeight: 1.3 }}>
+                          {opt.sub}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                      <label style={{ fontSize: '0.74rem', fontWeight: 600, color: '#374151' }}>WhatsApp / Mobile *</label>
-                      <input
-                        type="tel"
-                        required
-                        placeholder="e.g. 9876543210"
-                        value={enquiryPhone}
-                        onChange={e => setEnquiryPhone(e.target.value)}
-                        style={{ padding: '0.45rem 0.65rem', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '0.85rem' }}
-                      />
-                    </div>
+              {/* Payable Now vs Balance Summary */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', padding: '8px 10px', background: '#fdfaf2', border: '1px solid #ede2c4', borderRadius: '8px', fontSize: '0.78rem' }}>
+                <div>
+                  <span style={{ color: '#5c533c', display: 'block', fontSize: '0.68rem' }}>Payable Now ({activePlan.title})</span>
+                  <strong style={{ color: '#0e2922', fontSize: '1.05rem' }}>{rupees(activePlan.dueNow)}</strong>
+                </div>
+                {activePlan.balance > 0 ? (
+                  <div style={{ textAlign: 'right' }}>
+                    <span style={{ color: '#7a5a14', display: 'block', fontSize: '0.68rem' }}>Pay on Arrival at Villa</span>
+                    <strong style={{ color: '#7a5a14', fontSize: '0.9rem' }}>{rupees(activePlan.balance)}</strong>
                   </div>
+                ) : (
+                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#065f46', background: '#ecfdf5', padding: '3px 8px', borderRadius: '999px' }}>
+                    Nothing due at villa
+                  </span>
+                )}
+              </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.45rem' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                      <label style={{ fontSize: '0.74rem', fontWeight: 600, color: '#374151' }}>Email (Optional)</label>
-                      <input
-                        type="email"
-                        placeholder="e.g. rahul@gmail.com"
-                        value={enquiryEmail}
-                        onChange={e => setEnquiryEmail(e.target.value)}
-                        style={{ padding: '0.45rem 0.65rem', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '0.85rem' }}
-                      />
-                    </div>
+              {bookingError && <div style={{ marginTop: '8px' }}><Notice tone="error">{bookingError}</Notice></div>}
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                      <label style={{ fontSize: '0.74rem', fontWeight: 600, color: '#374151' }}>Special Request</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Cook, Pool party"
-                        value={enquiryMessage}
-                        onChange={e => setEnquiryMessage(e.target.value)}
-                        style={{ padding: '0.45rem 0.65rem', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '0.85rem' }}
-                      />
-                    </div>
-                  </div>
+              <button
+                type="button"
+                disabled={bookingBusy}
+                onClick={handleBookNow}
+                className="bf-primary"
+                style={{ width: '100%', padding: '0.72rem 1rem', fontSize: '0.94rem', fontWeight: 700, cursor: 'pointer', marginTop: '10px', borderRadius: '9px' }}
+              >
+                {bookingBusy
+                  ? 'Reserving Dates…'
+                  : activePlan.key === 'on_location'
+                    ? 'Book Now · Pay on Location'
+                    : `Book Now · Pay ${rupees(activePlan.dueNow)}`}
+              </button>
 
-                  {enquiryError && <Notice tone="error">{enquiryError}</Notice>}
-
-                  <button
-                    type="submit"
-                    disabled={enquirySending}
-                    className="bf-primary"
-                    style={{ width: '100%', padding: '0.6rem 1rem', fontSize: '0.92rem', fontWeight: 600, cursor: 'pointer', marginTop: '0.2rem', borderRadius: '8px' }}
-                  >
-                    {enquirySending ? 'Sending Enquiry…' : 'Send Enquiry Now'}
-                  </button>
-                </form>
-              )}
-
-              <div className="bf-trust-row" style={{ marginTop: '0.5rem', fontSize: '0.68rem', opacity: 0.85 }}>
+              <div className="bf-trust-row" style={{ marginTop: '0.55rem', fontSize: '0.68rem', opacity: 0.85 }}>
                 <span>{icon('shield-halved')} Verified Villa</span>
-                <span>{icon('calendar-days')} Fast WhatsApp Reply</span>
-                <span>{icon('headset')} Direct Management</span>
+                <span>{icon('lock')} Secure Checkout</span>
+                <span>{icon('check-circle')} Instant Confirmation</span>
               </div>
             </aside>
           </div>
@@ -456,20 +477,12 @@ export default function PropertyPage() {
                   <span>Verified Villa · Direct Host Management · Best Tariff Guarantee</span>
                 </div>
                 <div className="bf-exp-actions">
-                  <a
-                    href={`https://wa.me/919876543210?text=${encodeURIComponent(`Hi BookMyVilla, I'm interested in enquiring about ${property?.name || 'Villa'} in ${property?.location || 'Maharashtra'}. Please share customized package and availability details.`)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="bf-exp-whatsapp-btn"
-                  >
-                    <i className="fa-brands fa-whatsapp"></i> Chat on WhatsApp
-                  </a>
                   <button
                     type="button"
                     className="bf-exp-enquire-btn"
-                    onClick={scrollToEnquiry}
+                    onClick={scrollToBooking}
                   >
-                    Send Enquiry {icon('arrow-right')}
+                    Choose Payment Plan &amp; Book {icon('arrow-right')}
                   </button>
                 </div>
               </div>

@@ -53,7 +53,7 @@ const Footer = () => {
           <div className="link-group">
             <h4>Explore & Stay</h4>
             <Link to="/explore">All Luxury Stays</Link>
-            <Link to="/packages">Holiday Packages</Link>
+            <Link to="/booking-partners">Booking Partners</Link>
             <Link to="/about-us">About Us</Link>
             <Link to="/join-us">Partner With Us</Link>
           </div>

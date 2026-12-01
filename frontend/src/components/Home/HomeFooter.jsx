@@ -56,7 +56,7 @@ const HomeFooter = () => {
           <Link to="/" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>Home</Link>
           <Link to="/explore">Explore</Link>
           <Link to="/explore">Stays</Link>
-          <Link to="/packages">Experiences</Link>
+          <Link to="/booking-partners">Booking Partners</Link>
           <Link to="/join-us">Contact</Link>
         </div>
 

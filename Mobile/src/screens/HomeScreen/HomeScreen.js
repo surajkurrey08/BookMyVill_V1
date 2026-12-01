@@ -447,8 +447,10 @@ export default function HomeScreen({ navigation }) {
                       </View>
 
                       <View style={styles.cardPriceInline}>
-                        <Ionicons name="sparkles" size={11} color={COLORS.goldPrimary} style={{ marginRight: 3 }} />
-                        <Text style={styles.cardPriceAmount}>Enquire</Text>
+                        <Text style={styles.cardPriceAmount}>
+                          ₹ {Number(price).toLocaleString('en-IN')}
+                        </Text>
+                        <Text style={styles.cardPerNight}> / night</Text>
                       </View>
                     </View>
                   </View>
@@ -459,39 +461,29 @@ export default function HomeScreen({ navigation }) {
         )}
 
         {/* ============================================================= */}
-        {/* EXCLUSIVE MEMBER BENEFITS BANNER (DARK EMERALD + GOLD)       */}
+        {/* TRUSTED LOCAL BRANCHES & PUNE PARTNERS BANNER                 */}
         {/* ============================================================= */}
-        <View style={styles.memberBannerWrapper}>
-          <View style={styles.memberBanner}>
-            <View style={styles.memberLeftCol}>
-              <View style={styles.memberTitleRow}>
-                {/* Crown Badge */}
-                <View style={styles.crownCircle}>
-                  <Ionicons name="sparkles" size={16} color={COLORS.goldPrimary} />
-                </View>
-                <View style={{ flex: 1, marginLeft: 10 }}>
-                  <Text style={styles.memberHeading}>Exclusive Member Benefits</Text>
-                  <Text style={styles.memberSub}>Up to 25% OFF on premium villas</Text>
-                </View>
-              </View>
-
-              {/* Unlock Deals Pill */}
-              <TouchableOpacity 
-                style={styles.unlockBtn} 
-                activeOpacity={0.88}
-                onPress={() => navigation.navigate('Profile')}
-              >
-                <Text style={styles.unlockBtnText}>Unlock Deals →</Text>
-              </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.trustBannerWrapper}
+          activeOpacity={0.88}
+          onPress={() => navigation.navigate('BookingPartners')}
+        >
+          <View style={styles.trustBanner}>
+            <View style={styles.trustIconBox}>
+              <Ionicons name="shield-checkmark" size={24} color={COLORS.goldPrimary} />
             </View>
-
-            {/* Right Side Gazebo Photo */}
-            <Image 
-              source={{ uri: 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=400' }} 
-              style={styles.memberPhoto} 
-            />
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.trustOverline}>BOOK WITH CONFIDENCE</Text>
+              <Text style={styles.trustHeading}>Local Branches &amp; Pune Partners</Text>
+              <Text style={styles.trustSub}>
+                Lonavala · Mahabaleshwar · 12 Pune partner areas
+              </Text>
+            </View>
+            <View style={styles.trustArrowCircle}>
+              <Ionicons name="arrow-forward" size={16} color={COLORS.actionText} />
+            </View>
           </View>
-        </View>
+        </TouchableOpacity>
 
       </ScrollView>
     </View>
@@ -927,5 +919,54 @@ const createStyles = (COLORS, mode = 'light') => StyleSheet.create({
     width: 85,
     height: 75,
     borderRadius: 12,
+  },
+  trustBannerWrapper: {
+    marginHorizontal: 16,
+    marginTop: 22,
+  },
+  trustBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.bgCard,
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1.5,
+    borderColor: COLORS.goldPrimary,
+  },
+  trustIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: 'rgba(212, 175, 55, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 175, 55, 0.35)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  trustOverline: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: COLORS.goldPrimary,
+    letterSpacing: 1.2,
+  },
+  trustHeading: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginTop: 2,
+  },
+  trustSub: {
+    fontSize: 11,
+    color: COLORS.textMuted,
+    marginTop: 2,
+  },
+  trustArrowCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: COLORS.goldPrimary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 8,
   },
 });

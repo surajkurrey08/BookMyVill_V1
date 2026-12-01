@@ -57,8 +57,8 @@ export const categories = [
     story: { eyebrow: 'Taste Mahabaleshwar', title: 'Local food, shared around one table', description: 'Find strawberry treats and popular dining spots, then return to the comfort and privacy of your complete villa.', highlights: ['Local favourites', 'Restaurant map', 'Easy group dining'], cta: 'Explore food nearby' }
   },
   {
-    label: 'Wellness', image: spa, action: { route: '/packages' },
-    story: { eyebrow: 'A slower stay', title: 'Space to pause, breathe and reconnect', description: 'Choose restful villa experiences made for unhurried mornings, peaceful evenings and quality time together.', highlights: ['Private relaxation', 'Nature-led experiences', 'Simple package booking'], cta: 'View wellness packages' }
+    label: 'Wellness', image: spa, action: { route: '/explore' },
+    story: { eyebrow: 'A slower stay', title: 'Space to pause, breathe and reconnect', description: 'Choose restful villa stays made for unhurried mornings, peaceful evenings and quality time together.', highlights: ['Private relaxation', 'Nature-led stays', 'Direct villa enquiry'], cta: 'Explore wellness stays' }
   },
 ];
 

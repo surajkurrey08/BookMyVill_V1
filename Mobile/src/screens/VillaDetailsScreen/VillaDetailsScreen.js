@@ -324,32 +324,22 @@ export default function VillaDetailScreen({ route, navigation }) {
       {/* Floating Bottom Booking Bar */}
       <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 14) }]}>
         <View style={{ flex: 1, marginRight: 10 }}>
-          <Text style={styles.priceAmount}>Direct Booking</Text>
-          <Text style={styles.taxLabel} numberOfLines={1}>Verified villa reservation</Text>
+          <Text style={styles.pricePerNight}>
+            <Text style={styles.priceAmount}>₹{Number(price).toLocaleString('en-IN')}</Text> / night
+          </Text>
+          <Text style={styles.taxLabel} numberOfLines={1}>Full, 50%, 10% or Pay on Location</Text>
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <TouchableOpacity 
-            style={styles.whatsappQuickBtn} 
-            activeOpacity={0.85}
-            onPress={handleQuickWhatsApp}
-            accessibilityRole="button"
-            accessibilityLabel="Instant WhatsApp chat"
-          >
-            <Ionicons name="logo-whatsapp" size={22} color="#FFFFFF" />
-          </TouchableOpacity>
-
-          <TouchableOpacity 
-            style={styles.reserveBtn} 
-            activeOpacity={0.88}
-            onPress={() => {
-              navigation.navigate('StayDetails', { villa });
-            }}
-          >
-            <Text style={styles.reserveBtnText}>Enquire Now</Text>
-            <Ionicons name="arrow-forward" size={16} color={COLORS.actionText} style={{ marginLeft: 4 }} />
-          </TouchableOpacity>
-        </View>
+        <TouchableOpacity 
+          style={styles.reserveBtn} 
+          activeOpacity={0.88}
+          onPress={() => {
+            navigation.navigate('StayDetails', { villa });
+          }}
+        >
+          <Text style={styles.reserveBtnText}>Book Now</Text>
+          <Ionicons name="arrow-forward" size={16} color={COLORS.actionText} style={{ marginLeft: 6 }} />
+        </TouchableOpacity>
       </View>
     </View>
   );
