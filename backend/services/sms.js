@@ -45,7 +45,12 @@ const providerAccepted = (body) => {
 
 const sendPhoneOtp = async ({ phone, otp }) => {
   const { endpoint, username, password, senderId, templateId } = getSmsConfig();
-  const message = `Welcome to BookMyVilla! Your login OTP is ${otp}. It is valid for 5 minutes. Please do not share this OTP with anyone. - BookMyVilla`;
+  const appHash = process.env.SMS_APP_HASH || 'dAnkfiWRje';
+  const rawTemplate = process.env.SMS_MESSAGE_TEMPLATE ||
+    '<#> Dear User, BookMy Villa registration verification code is {#num#}. Valid for 5 minutes. Do not share. {#alp#}';
+  const message = rawTemplate
+    .replace(/\{#num#\}/g, String(otp))
+    .replace(/\{#alp#\}/g, appHash);
   const form = new URLSearchParams({
     mobile: username,
     pass: password,
@@ -55,7 +60,8 @@ const sendPhoneOtp = async ({ phone, otp }) => {
     templateid: templateId,
     restype: 'json'
   });
-  if (process.env.SMS_PE_ID) form.set('peid', process.env.SMS_PE_ID);
+  const peId = process.env.SMS_PE_ID || process.env.SMS_PEID;
+  if (peId) form.set('peid', peId);
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), SMS_TIMEOUT_MS);
