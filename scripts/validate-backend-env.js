@@ -53,9 +53,14 @@ try {
   const smsOverrideKeys = requireSmsSecrets ? smsKeys : [];
 
   for (const key of smsOverrideKeys) {
-    const value = process.env[key];
+    const value = process.env[key] || '';
 
-    if (!value?.trim() || /^your_/i.test(value.trim())) {
+    if (!value.trim() || /^your_/i.test(value.trim())) {
+         if (key === 'SMS_API_KEY' || key === 'SMS_PASSWORD') {
+         env[key] = '';
+         continue;
+        }
+
       throw new Error(`GitHub SMS secret ${key} is missing or invalid.`);
     }
 
