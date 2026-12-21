@@ -2,6 +2,10 @@
 # Keep Vite development containers available only when explicitly requested.
 # Use with: docker compose -f docker-compose.yaml -f docker-compose.production.yaml
 services:
+  auth-service:
+    environment:
+      NODE_ENV: production
+      ALLOW_DEMO_OTP: "false"
   frontend:
     profiles: [development]
   admin:

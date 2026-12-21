@@ -103,6 +103,16 @@ jobs:
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
           REQUIRE_CLOUDINARY: 'true'
+          REQUIRE_SMS_SECRETS: 'true'
+          SMS_API_URL: ${{ secrets.SMS_API_URL }}
+          SMS_USERNAME: ${{ secrets.SMS_USERNAME }}
+          SMS_PASSWORD: ${{ secrets.SMS_PASSWORD }}
+          SMS_API_KEY: ${{ secrets.SMS_API_KEY }}
+          SMS_SENDER_ID: ${{ secrets.SMS_SENDER_ID }}
+          SMS_TEMPLATE_ID: ${{ secrets.SMS_TEMPLATE_ID }}
+          SMS_PE_ID: ${{ secrets.SMS_PE_ID }}
+          SMS_APP_HASH: ${{ secrets.SMS_APP_HASH }}
+          SMS_MESSAGE_TEMPLATE: ${{ secrets.SMS_MESSAGE_TEMPLATE }}
         run: |
           set -euo pipefail
           npm ci --omit=dev --no-audit --no-fund --prefix backend
@@ -301,6 +311,16 @@ jobs:
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
           REQUIRE_CLOUDINARY: 'true'
+          REQUIRE_SMS_SECRETS: 'true'
+          SMS_API_URL: ${{ secrets.SMS_API_URL }}
+          SMS_USERNAME: ${{ secrets.SMS_USERNAME }}
+          SMS_PASSWORD: ${{ secrets.SMS_PASSWORD }}
+          SMS_API_KEY: ${{ secrets.SMS_API_KEY }}
+          SMS_SENDER_ID: ${{ secrets.SMS_SENDER_ID }}
+          SMS_TEMPLATE_ID: ${{ secrets.SMS_TEMPLATE_ID }}
+          SMS_PE_ID: ${{ secrets.SMS_PE_ID }}
+          SMS_APP_HASH: ${{ secrets.SMS_APP_HASH }}
+          SMS_MESSAGE_TEMPLATE: ${{ secrets.SMS_MESSAGE_TEMPLATE }}
         run: |
           set -euo pipefail
 
